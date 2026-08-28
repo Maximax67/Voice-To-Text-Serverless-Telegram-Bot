@@ -4,7 +4,7 @@ const TELEGRAM_API_URL =
   process.env.TELEGRAM_API_URL || 'https://api.telegram.org';
 
 const TELEGRAM_API_BASE = (token: string) =>
-  `${TELEGRAM_API_URL}/bot${token}`;
+  `${TELEGRAM_API_URL.replace(/\/+$/, '')}/bot${token}`;
 
 async function deleteWebhook(botToken: string) {
   const res = await fetch(`${TELEGRAM_API_BASE(botToken)}/deleteWebhook`);

@@ -155,7 +155,7 @@ export async function logNonTranscribableMediaRequest(
 
   try {
     await sendMessageToAdmins(ctx, 'Logged media');
-  } catch {}
+  } catch { }
 
   await logRequestEarlyExit(
     ctx,
@@ -307,17 +307,22 @@ export async function handleMediaRequest(
       if (MAX_FILE_SIZE && fileSize && fileSize > MAX_FILE_SIZE) {
         errors.push(`File is too big. Limit: ${MAX_FILE_SIZE_FORMATTED}!`);
       }
-    } catch {}
+    } catch { }
   }
 
-  const fileExtension = filename.split('.').pop()!.toLowerCase() || null;
+  let fileExtension = filename.split('.').pop()!.toLowerCase() || null;
+  if (fileExtension === null) {
+    filename += '.ogg';
+    fileExtension = 'ogg';
+  }
+
   requestInfo.file_type = fileExtension;
 
   if (MAX_DURATION && duration && duration > MAX_DURATION) {
     errors.push(`Audio too long. Limit: ${MAX_DURATION} seconds!`);
   }
 
-  if (!fileExtension || !SUPPORTED_FILE_EXTENSIONS.has(fileExtension)) {
+  if (!SUPPORTED_FILE_EXTENSIONS.has(fileExtension)) {
     errors.push(`Media format not supported: ${fileExtension}!`);
   }
 
