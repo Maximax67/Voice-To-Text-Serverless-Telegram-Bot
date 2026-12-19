@@ -33,7 +33,9 @@ jobs:
             type=ref,event=branch
             type=sha
 
-      - uses: docker/build-push-action@v7
+      - name: Build and push
+        id: push
+        uses: docker/build-push-action@v7
         with:
           context: .
           push: ${{ github.event_name == 'push' }}
@@ -41,3 +43,11 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+      - name: Attest image provenance
+        if: ${{ github.event_name == 'push' }}
+        uses: actions/attest-build-provenance@v4
+        with:
+          subject-name: index.docker.io/${{ secrets.DOCKER_HUB_USERNAME }}/voice-to-text
+          subject-digest: ${{ steps.push.outputs.digest }}
+          push-to-registry: true
