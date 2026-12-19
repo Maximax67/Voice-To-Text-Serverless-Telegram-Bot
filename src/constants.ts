@@ -6,6 +6,7 @@ import {
   GLOBAL_RATE_LIMIT,
   GLOBAL_REQUESTS_WINDOW,
 } from './config';
+import { SilencedError } from './enums';
 
 export const MAX_TELEGRAM_MESSAGE_LENGTH = 4096;
 
@@ -51,6 +52,22 @@ export const INVALID_MESSAGE_TYPE_ERROR =
 
 export const NON_ADMINS_ACCESS_SETTINGS_ERROR =
   'Only admins can access settings in group chats!';
+
+export const CAN_NOT_DOWNLOAD_FILE_ERROR =
+  'Can not download the requested file!';
+
+export const TOO_MANY_REQUESTS_ERROR =
+  'Too many requests right now, please try again later!';
+
+export const SILENCED_ERROR_LABELS: Record<SilencedError, string> = {
+  [SilencedError.RATE_LIMIT]: 'Rate limit',
+  [SilencedError.DOWNLOAD_ERROR]: 'Can not download file',
+  [SilencedError.PROCESSING_ERROR]: 'Error processing media',
+  [SilencedError.FILE_TOO_BIG]: 'File too big',
+  [SilencedError.AUDIO_TOO_LONG]: 'Audio too long',
+  [SilencedError.UNSUPPORTED_FORMAT]: 'Unsupported format',
+  [SilencedError.SPEECH_NOT_DETECTED]: 'Speech not detected',
+};
 
 export const LANGUAGE_CODES: Record<string, string> = {
   af: 'Afrikaans',

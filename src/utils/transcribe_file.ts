@@ -1,4 +1,4 @@
-import { GROQ_API_KEY, GROQ_MODEL, GROQ_TRANSLATE_MODEL } from '../config';
+import { GROQ_API_KEYS, GROQ_MODEL, GROQ_TRANSLATE_MODEL } from '../config';
 import { Mode } from '../enums';
 import { retryOnException } from './retry_on_exception';
 import { selectRandomListValue } from './select_random_list_value';
@@ -10,6 +10,12 @@ export async function processFile(
   retries = 3,
   retryDelay = 1000,
 ): Promise<string> {
+  if (GROQ_API_KEYS.length === 0) {
+    throw new Error('No Groq API key configured');
+  }
+
+  const apiKey = selectRandomListValue(GROQ_API_KEYS);
+
   const formData = new FormData();
   formData.append('file', file);
 
@@ -33,7 +39,7 @@ export async function processFile(
       fetch(url, {
         method: 'POST',
         headers: {
-          Authorization: `Bearer ${GROQ_API_KEY}`,
+          Authorization: `Bearer ${apiKey}`,
         },
         body: formData,
       }),

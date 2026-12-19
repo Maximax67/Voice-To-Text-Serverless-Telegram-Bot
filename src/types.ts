@@ -6,7 +6,7 @@ import type {
   Document,
   PhotoSize,
 } from 'telegraf/typings/core/types/typegram';
-import type { FormatStyle, MediaType, Mode } from './enums';
+import type { FormatStyle, MediaType, Mode, SilencedError } from './enums';
 
 export type MediaContent = Audio | Video | VideoNote | Voice;
 export type MediaContentToSilentLog = Document | PhotoSize;
@@ -25,6 +25,7 @@ export interface ChatInfo {
   language: string | null;
   format_style: FormatStyle;
   default_mode: Mode;
+  silenced_errors: SilencedError[];
   logging_enabled: boolean;
   banned_timestamp: Date;
   created_at: Date;

@@ -56,6 +56,7 @@ export async function setupDatabase() {
       language language_enum,
       format_style format_style_enum NOT NULL,
       default_mode SMALLINT NOT NULL,
+      silenced_errors TEXT[] NOT NULL DEFAULT '{}',
       banned_timestamp TIMESTAMP,
       logging_enabled BOOLEAN NOT NULL DEFAULT TRUE,
       created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,

@@ -5,9 +5,10 @@ import {
   USER_REQUESTS_WINDOW,
 } from '../config';
 import { redis } from '../core';
-import { ChatState } from '../enums';
+import { ChatState, SilencedError } from '../enums';
 import { sendMessageToAdmins } from './logging';
 import type { Context } from 'telegraf';
+import type { ChatInfo } from '../types';
 
 const luaScript = `
   local userKey = KEYS[1]
@@ -44,7 +45,10 @@ const luaScript = `
   return {userCount, globalCount, chatState}
 `;
 
-export async function checkRateLimits(ctx: Context): Promise<boolean> {
+export async function checkRateLimits(
+  ctx: Context,
+  chatInfo: ChatInfo,
+): Promise<boolean> {
   const userId = ctx.from?.id;
   if (!userId) {
     return false;
@@ -87,14 +91,22 @@ export async function checkRateLimits(ctx: Context): Promise<boolean> {
     return false;
   }
 
+  const isRateLimitSilenced = chatInfo.silenced_errors.includes(
+    SilencedError.RATE_LIMIT,
+  );
+
   if (USER_RATE_LIMIT > 0 && userCount > USER_RATE_LIMIT) {
-    await ctx.reply('You exceeded the request limit');
+    if (!isRateLimitSilenced) {
+      await ctx.reply('You exceeded the request limit');
+    }
     await sendMessageToAdmins(ctx, 'User rate limit exceeded');
     return false;
   }
 
   if (GLOBAL_RATE_LIMIT > 0 && globalCount > GLOBAL_RATE_LIMIT) {
-    await ctx.reply('Global request limit exceeded');
+    if (!isRateLimitSilenced) {
+      await ctx.reply('Global request limit exceeded');
+    }
     await sendMessageToAdmins(ctx, 'Global request limit exceeded', true);
     return false;
   }

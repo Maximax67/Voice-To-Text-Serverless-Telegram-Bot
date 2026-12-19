@@ -10,7 +10,11 @@ export const TELEGRAM_SECRET_TOKEN = process.env.TELEGRAM_SECRET_TOKEN;
 export const KV_REST_API_URL = process.env.KV_REST_API_URL;
 export const KV_REST_API_TOKEN = process.env.KV_REST_API_TOKEN;
 
-export const GROQ_API_KEY = process.env.GROQ_API_KEY || '';
+export const GROQ_API_KEYS = process.env.GROQ_API_KEY
+  ? process.env.GROQ_API_KEY.split(',')
+      .map((s) => s.trim())
+      .filter(Boolean)
+  : [];
 export const GROQ_MODEL = process.env.GROQ_MODEL
   ? process.env.GROQ_MODEL.split(',').map((s) => s.trim())
   : ['whisper-large-v3-turbo'];

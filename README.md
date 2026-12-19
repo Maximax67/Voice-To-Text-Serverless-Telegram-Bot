@@ -147,7 +147,7 @@ Set up the `.env` file according to `.env.example` or directly configure these v
 - **BOT_TOKEN**: The token provided by BotFather when creating your bot.
 - **KV_REST_API_URL**: The Upstash Redis REST API URL used to store transient/state data (if using Upstash). See Upstash docs for Vercel integration.
 - **KV_REST_API_TOKEN**: The Upstash Redis REST API token used to authenticate requests to the Upstash REST API.
-- **GROQ_API_KEY**: The key you get from Groq, which will be used to transcribe the audio files.
+- **GROQ_API_KEY**: The key you get from Groq, which will be used to transcribe the audio files. You can provide multiple keys separated by comma (e.g. `key1,key2`); a random one will be picked for each request.
 - **GROQ_MODEL**: The transcription model to use. Available models include:
 
   - `whisper-large-v3`

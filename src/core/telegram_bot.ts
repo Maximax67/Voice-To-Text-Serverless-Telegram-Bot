@@ -9,7 +9,7 @@ import {
   NON_ADMINS_ACCESS_SETTINGS_ERROR,
   START_MESSAGE,
 } from '../constants';
-import { MediaType, Mode } from '../enums';
+import { MediaType, Mode, SilencedError } from '../enums';
 import {
   ban,
   banList,
@@ -21,12 +21,14 @@ import {
   handleChangeFormatStyle,
   handleChangeLanguage,
   handleChangeMode,
+  handleChangeSilencedErrors,
   handleCloseMenu,
   handleMediaRequest,
   handleSetFormatStyle,
   handleSetLanguage,
   handleSetMode,
   handleSettingsBack,
+  handleToggleSilencedError,
   isAdmin,
   joinChat,
   logUnknownError,
@@ -188,6 +190,7 @@ telegramBot.on('message', async (ctx) => {
 telegramBot.action('change_lang', handleChangeLanguage);
 telegramBot.action('change_format_style', handleChangeFormatStyle);
 telegramBot.action('change_mode', handleChangeMode);
+telegramBot.action('change_silenced_errors', handleChangeSilencedErrors);
 
 telegramBot.action(/^set_lang:(.+)$/, async (ctx) =>
   handleSetLanguage(ctx, ctx.match[1]),
@@ -199,6 +202,10 @@ telegramBot.action(/^set_fs:(.+)$/, async (ctx) =>
 
 telegramBot.action(/^set_mode:(\d+)$/, async (ctx) =>
   handleSetMode(ctx, +ctx.match[1] as Mode),
+);
+
+telegramBot.action(/^toggle_silenced_error:(.+)$/, async (ctx) =>
+  handleToggleSilencedError(ctx, ctx.match[1] as SilencedError),
 );
 
 telegramBot.action('settings_back', handleSettingsBack);

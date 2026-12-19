@@ -17,10 +17,12 @@ import { processFile } from './transcribe_file';
 import { sendText } from './send_text';
 import { getChatInfo } from './get_chat_info';
 import { getClient, redis } from '../core';
-import { ChatState, MediaType, Mode } from '../enums';
+import { ChatState, MediaType, Mode, SilencedError } from '../enums';
 import {
+  CAN_NOT_DOWNLOAD_FILE_ERROR,
   SPEECH_NOT_DETECTED_PHRASES,
   SUPPORTED_FILE_EXTENSIONS,
+  TOO_MANY_REQUESTS_ERROR,
 } from '../constants';
 
 import type { Client } from 'pg';
@@ -155,7 +157,7 @@ export async function logNonTranscribableMediaRequest(
 
   try {
     await sendMessageToAdmins(ctx, 'Logged media');
-  } catch { }
+  } catch {}
 
   await logRequestEarlyExit(
     ctx,
@@ -225,7 +227,7 @@ export async function handleMediaRequest(
 
   setForwardOrigin(message, requestInfo);
 
-  if (!(await checkRateLimits(ctx))) {
+  if (!(await checkRateLimits(ctx, chatInfo))) {
     if (chatInfo.logging_enabled) {
       requestInfo.mode = Mode.IGNORE;
       await logRequestEarlyExit(
@@ -283,9 +285,12 @@ export async function handleMediaRequest(
     return;
   }
 
-  const errors: string[] = [];
+  const errors: { type: SilencedError; message: string }[] = [];
   if (MAX_FILE_SIZE && fileSize && fileSize > MAX_FILE_SIZE) {
-    errors.push(`File is too big. Limit: ${MAX_FILE_SIZE_FORMATTED}!`);
+    errors.push({
+      type: SilencedError.FILE_TOO_BIG,
+      message: `File is too big. Limit: ${MAX_FILE_SIZE_FORMATTED}!`,
+    });
   }
 
   let downloadUrl: string | null = null;
@@ -305,9 +310,12 @@ export async function handleMediaRequest(
           : filePath?.split(/[\\/]/).pop() || '';
 
       if (MAX_FILE_SIZE && fileSize && fileSize > MAX_FILE_SIZE) {
-        errors.push(`File is too big. Limit: ${MAX_FILE_SIZE_FORMATTED}!`);
+        errors.push({
+          type: SilencedError.FILE_TOO_BIG,
+          message: `File is too big. Limit: ${MAX_FILE_SIZE_FORMATTED}!`,
+        });
       }
-    } catch { }
+    } catch {}
   }
 
   let fileExtension = filename.split('.').pop()!.toLowerCase() || null;
@@ -319,25 +327,40 @@ export async function handleMediaRequest(
   requestInfo.file_type = fileExtension;
 
   if (MAX_DURATION && duration && duration > MAX_DURATION) {
-    errors.push(`Audio too long. Limit: ${MAX_DURATION} seconds!`);
+    errors.push({
+      type: SilencedError.AUDIO_TOO_LONG,
+      message: `Audio too long. Limit: ${MAX_DURATION} seconds!`,
+    });
   }
 
   if (!SUPPORTED_FILE_EXTENSIONS.has(fileExtension)) {
-    errors.push(`Media format not supported: ${fileExtension}!`);
+    errors.push({
+      type: SilencedError.UNSUPPORTED_FORMAT,
+      message: `Media format not supported: ${fileExtension}!`,
+    });
   }
 
   if (!downloadUrl && !errors.length) {
-    errors.push('Can not download the requested file!');
+    errors.push({
+      type: SilencedError.DOWNLOAD_ERROR,
+      message: CAN_NOT_DOWNLOAD_FILE_ERROR,
+    });
   }
 
   if (errors.length) {
-    const errorMessage = errors.join(' ');
+    const errorMessage = errors.map((error) => error.message).join(' ');
     requestInfo.error = errorMessage;
 
-    try {
-      await ctx.reply(errorMessage);
-    } catch (e) {
-      requestInfo.error += ` Can not send error reply: ${e}`;
+    const visibleErrors = errors.filter(
+      (error) => !chatInfo.silenced_errors.includes(error.type),
+    );
+
+    if (visibleErrors.length) {
+      try {
+        await ctx.reply(visibleErrors.map((error) => error.message).join(' '));
+      } catch (e) {
+        requestInfo.error += ` Can not send error reply: ${e}`;
+      }
     }
 
     if (chatInfo.logging_enabled) {
@@ -387,7 +410,11 @@ export async function handleMediaRequest(
       (textResponse.length < 30 &&
         SPEECH_NOT_DETECTED_PHRASES.has(textResponse.replace(/[.,:!?]/g, '')))
     ) {
-      await ctx.reply('Speech not detected');
+      if (
+        !chatInfo.silenced_errors.includes(SilencedError.SPEECH_NOT_DETECTED)
+      ) {
+        await ctx.reply('Speech not detected');
+      }
       isTranscriptionSent = true;
 
       if (chatInfo.logging_enabled) {
@@ -445,7 +472,20 @@ export async function handleMediaRequest(
         }
       } else {
         requestInfo.error = errorMessage;
-        await ctx.reply('Error processing media');
+
+        if (
+          !chatInfo.silenced_errors.includes(SilencedError.PROCESSING_ERROR)
+        ) {
+          const isGroqRateLimited = errorMessage.includes(
+            'Groq API error: 429',
+          );
+          await ctx.reply(
+            isGroqRateLimited
+              ? TOO_MANY_REQUESTS_ERROR
+              : 'Error processing media',
+          );
+        }
+
         await sendMessageToAdmins(ctx, formatAdminMessage(''), true);
       }
     } catch (e) {

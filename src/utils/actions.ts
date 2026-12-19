@@ -1,8 +1,12 @@
 import { Context } from 'telegraf';
-import { LANGUAGE_CODES, NON_ADMINS_ACCESS_SETTINGS_ERROR } from '../constants';
-import { isAdmin, showSettingsMenu } from './index';
+import {
+  LANGUAGE_CODES,
+  NON_ADMINS_ACCESS_SETTINGS_ERROR,
+  SILENCED_ERROR_LABELS,
+} from '../constants';
+import { getChatInfo, isAdmin, showSettingsMenu } from './index';
 import { getClient } from '../core';
-import { FormatStyle, Mode } from '../enums';
+import { FormatStyle, Mode, SilencedError } from '../enums';
 
 export async function handleChangeLanguage(ctx: Context): Promise<void> {
   if (!(await isAdmin(ctx))) {
@@ -99,6 +103,64 @@ export async function handleChangeMode(ctx: Context): Promise<void> {
   });
 
   await ctx.answerCbQuery();
+}
+
+async function renderSilencedErrorsMenu(ctx: Context): Promise<void> {
+  const chatId = ctx.chat!.id;
+  const client = await getClient();
+  const chatInfo = await getChatInfo(client, chatId);
+
+  const keyboardRows = Object.values(SilencedError).map((errorType) => {
+    const isSilenced = chatInfo.silenced_errors.includes(errorType);
+    const label = `${isSilenced ? '✅ ' : ''}${SILENCED_ERROR_LABELS[errorType]}`;
+
+    return [
+      { text: label, callback_data: `toggle_silenced_error:${errorType}` },
+    ];
+  });
+
+  keyboardRows.push([{ text: '⬅️ Back', callback_data: 'settings_back' }]);
+
+  await ctx.editMessageText('Select errors to silence:', {
+    reply_markup: { inline_keyboard: keyboardRows },
+  });
+}
+
+export async function handleChangeSilencedErrors(ctx: Context): Promise<void> {
+  if (!(await isAdmin(ctx))) {
+    await ctx.answerCbQuery(NON_ADMINS_ACCESS_SETTINGS_ERROR);
+    return;
+  }
+
+  await renderSilencedErrorsMenu(ctx);
+  await ctx.answerCbQuery();
+}
+
+export async function handleToggleSilencedError(
+  ctx: Context,
+  errorType: SilencedError,
+): Promise<void> {
+  if (!(await isAdmin(ctx))) {
+    await ctx.answerCbQuery(NON_ADMINS_ACCESS_SETTINGS_ERROR);
+    return;
+  }
+
+  const chatId = ctx.chat!.id;
+  const client = await getClient();
+  const chatInfo = await getChatInfo(client, chatId);
+
+  const isSilenced = chatInfo.silenced_errors.includes(errorType);
+  const updatedSilencedErrors = isSilenced
+    ? chatInfo.silenced_errors.filter((silenced) => silenced !== errorType)
+    : [...chatInfo.silenced_errors, errorType];
+
+  await client.query(
+    'UPDATE chats SET silenced_errors = $1, edited_at = CURRENT_TIMESTAMP WHERE chat_id = $2;',
+    [updatedSilencedErrors, chatId],
+  );
+
+  await renderSilencedErrorsMenu(ctx);
+  await ctx.answerCbQuery(isSilenced ? 'Error unsilenced!' : 'Error silenced!');
 }
 
 export async function handleSetFormatStyle(
