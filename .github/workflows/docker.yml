@@ -11,6 +11,12 @@ concurrency:
 
 jobs:
   build:
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+      artifact-metadata: write
+
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
